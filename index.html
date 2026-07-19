@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Интерактивное Колесо Эмоций</title>
+    
+    <style>
+        :root {
+            --font-main: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Nunito', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            --color-text: #1e293b;
+            --color-text-light: #64748b;
+            --color-primary: #6366f1;
+            --color-primary-light: #e0e7ff;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+            --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.1);
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            font-size: 16px;
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: linear-gradient(135deg, #f0f9ff 0%, #faf5ff 50%, #fef3c7 100%);
+            color: var(--color-text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .watermark-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.05;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: center;
+            overflow: hidden;
+        }
+        
+        .watermark-text {
+            font-size: clamp(0.9rem, 2.5vw, 1.8rem);
+            font-weight: 900;
+            color: #3b82f6;
+            transform: rotate(-15deg);
+            margin: 1.5rem;
+            white-space: nowrap;
+            letter-spacing: 2px;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem 0.5rem 6rem;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 56rem;
+            margin: 0 auto 1rem;
+            text-align: center;
+            padding: 0 1rem;
+        }
+
+        .header-title {
+            font-size: clamp(1.5rem, 5vw, 2.75rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #2563eb 0%, #9333ea 50%, #db2777 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+        }
+
+        .header-subtitle {
+            font-size: clamp(0.8rem, 2.2vw, 1rem);
+            color: var(--color-text-light);
+            font-weight: 600;
+        }
+
+        .wheel-section {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 42rem;
+            padding: 0.5rem;
+        }
+
+        .wheel-wrapper {
+            position: relative;
+            width: min(95vw, 32rem);
+            height: min(95vw, 32rem);
+            max-width: 40rem;
+            max-height: 40rem;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .center-hub {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: clamp(2rem, 7vw, 3.5rem);
+            height: clamp(2rem, 7vw, 3.5rem);
+            background: white;
+            border-radius: 50%;
+            box-shadow: var(--shadow-lg);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #f1f5f9;
+            transition: all 0.3s ease;
+        }
+
+        .center-hub-icon {
+            font-size: clamp(0.9rem, 3.5vw, 1.4rem);
+        }
+
+        .wheel-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 8px 12px rgba(0,0,0,0.08));
+        }
+
+        .emotion-slice {
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: 300px 300px;
+        }
+
+        .emotion-slice:hover {
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2)) brightness(1.08);
+        }
+
+        .emotion-slice:active {
+            filter: brightness(0.95);
+        }
+
+        .emotion-slice.active {
+            filter: brightness(0.85) saturate(0.7);
+        }
+
+        .emotion-label {
+            pointer-events: none;
+            font-family: var(--font-main);
+            font-weight: 800;
+            transition: all 0.25s ease;
+        }
+
+        .legend {
+            margin-top: 1.25rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.5rem 0.875rem;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 0.625rem 1rem;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid #e2e8f0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            font-size: clamp(0.65rem, 1.8vw, 0.8rem);
+            font-weight: 700;
+            color: var(--color-text-light);
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+        }
+
+        .return-hint {
+            margin-top: 0.75rem;
+            color: var(--color-primary);
+            font-weight: 700;
+            font-size: clamp(0.8rem, 2.2vw, 1rem);
+            text-align: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s ease;
+        }
+
+        .return-hint.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-xl);
+            width: 100%;
+            max-width: 30rem;
+            max-height: 90vh;
+            overflow: hidden;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            border: 4px solid var(--color-primary-light);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-overlay.open .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            width: 2rem;
+            height: 2rem;
+            background: rgba(255,255,255,0.95);
+            border: none;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: var(--shadow-md);
+            transition: all 0.2s ease;
+        }
+
+        .modal-close:hover {
+            background: #fee2e2;
+            color: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .modal-close svg {
+            width: 1.125rem;
+            height: 1.125rem;
+        }
+
+        .modal-header {
+            padding: 1.75rem 1.25rem 1.25rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .modal-header-pattern {
+            position: absolute;
+            inset: 0;
+            opacity: 0.15;
+            background-image: radial-gradient(circle, white 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .modal-header-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-emoji {
+            font-size: clamp(2.25rem, 9vw, 3.25rem);
+            margin-bottom: 0.375rem;
+            display: block;
+        }
+
+        .modal-title {
+            font-size: clamp(1.375rem, 5.5vw, 1.875rem);
+            font-weight: 900;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.375rem;
+        }
+
+        .modal-level {
+            display: inline-block;
+            padding: 0.2rem 0.625rem;
+            background: rgba(255,255,255,0.25);
+            border-radius: 9999px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-body {
+            padding: 1rem 1.125rem;
+            overflow-y: auto;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.875rem;
+        }
+
+        .modal-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .modal-body::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+        .modal-body::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        .info-card {
+            padding: 0.875rem;
+            border-radius: var(--radius-md);
+            border-left: 4px solid;
+        }
+
+        .info-card-title {
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 0.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+
+        .info-card-text {
+            font-size: 0.85rem;
+            line-height: 1.55;
+            color: #334155;
+        }
+
+        .card-desc { background: #eef2ff; border-color: #6366f1; }
+        .card-desc .info-card-title { color: #3730a3; }
+
+        .card-evo { background: #fffbeb; border-color: #f59e0b; }
+        .card-evo .info-card-title { color: #92400e; }
+
+        .card-parent { background: #fdf2f8; border-color: #ec4899; }
+        .card-parent .info-card-title { color: #9d174d; }
+
+        .card-kids { background: #f0fdf4; border-color: #22c55e; }
+        .card-kids .info-card-title { color: #166534; }
+        .card-kids .info-card-text { font-style: italic; }
+
+        .modal-back-btn {
+            width: 100%;
+            padding: 0.75rem;
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            color: white;
+            font-weight: 700;
+            font-size: 0.9rem;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 0.125rem;
+        }
+
+        .modal-back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-back-btn:active {
+            transform: translateY(0);
+        }
+
+        .modal-back-btn svg {
+            width: 1.125rem;
+            height: 1.125rem;
+        }
+
+        .cta-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255,255,255,0.97);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-top: 1px solid #bfdbfe;
+            padding: 0.625rem 0.75rem;
+            z-index: 40;
+            box-shadow: 0 -4px 6px -1px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .cta-text {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            font-size: clamp(0.7rem, 2.2vw, 0.85rem);
+            color: #334155;
+            text-align: center;
+        }
+
+        .cta-badge {
+            background: #dbeafe;
+            color: #1d4ed8;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-size: 0.85em;
+            flex-shrink: 0;
+        }
+
+        .cta-buttons {
+            display: flex;
+            gap: 0.5rem;
+            width: 100%;
+            max-width: 22rem;
+        }
+
+        .cta-btn {
+            flex: 1;
+            padding: 0.5rem 0.625rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            font-size: clamp(0.65rem, 2vw, 0.8rem);
+            text-decoration: none;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+            white-space: nowrap;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .cta-btn:active {
+            transform: translateY(0);
+        }
+
+        .cta-btn-subscribe { background: #3b82f6; }
+        .cta-btn-subscribe:hover { background: #2563eb; }
+
+        .cta-btn-message { background: #6366f1; }
+        .cta-btn-message:hover { background: #4f46e5; }
+
+        .cta-btn svg {
+            width: 0.9rem;
+            height: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        @keyframes wheelBounce {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.03); }
+            60% { transform: scale(0.98); }
+            100% { transform: scale(1); }
+        }
+
+        .wheel-bounce {
+            animation: wheelBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes hubPulse {
+            0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(99, 102, 241, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+
+        .hub-pulse {
+            animation: hubPulse 0.8s ease-out;
+        }
+
+        @media (min-width: 640px) {
+            .app-container {
+                padding: 1.5rem 1rem 6rem;
+            }
+
+            .wheel-wrapper {
+                width: min(85vw, 34rem);
+                height: min(85vw, 34rem);
+            }
+
+            .cta-footer {
+                flex-direction: row;
+                padding: 0.625rem 1.25rem;
+                gap: 1rem;
+            }
+
+            .cta-buttons {
+                width: auto;
+            }
+        }
+
+        @media (min-width: 768px) {
+            .app-container {
+                padding: 2rem 1.5rem 6rem;
+            }
+
+            .wheel-wrapper {
+                width: min(75vw, 38rem);
+                height: min(75vw, 38rem);
+            }
+
+            .modal-body {
+                padding: 1.25rem;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .wheel-wrapper {
+                width: min(65vw, 42rem);
+                height: min(65vw, 42rem);
+            }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            .app-container {
+                padding: 0.5rem 0.5rem 5rem;
+            }
+
+            .header {
+                margin-bottom: 0.5rem;
+            }
+
+            .header-title {
+                font-size: 1.375rem;
+            }
+
+            .wheel-wrapper {
+                width: min(55vh, 22rem);
+                height: min(55vh, 22rem);
+            }
+
+            .legend {
+                margin-top: 0.5rem;
+                padding: 0.375rem 0.75rem;
+            }
+
+            .modal-content {
+                max-height: 95vh;
+            }
+
+            .modal-header {
+                padding: 1.25rem 1rem 0.875rem;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .wheel-wrapper {
+                width: 98vw;
+                height: 98vw;
+            }
+
+            .legend {
+                gap: 0.25rem 0.625rem;
+                padding: 0.5rem 0.625rem;
+            }
+
+            .cta-btn {
+                padding: 0.45rem 0.4rem;
+                font-size: 0.65rem;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        @media (prefers-contrast: high) {
+            .emotion-slice path {
+                stroke-width: 3;
+            }
+            
+            .modal-content {
+                border-width: 3px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="watermark-container" id="watermark-bg"></div>
+
+    <div class="app-container">
+        <header class="header">
+            <h1 class="header-title">🌈 Мир Эмоций</h1>
+            <p class="header-subtitle">Нажми на любую эмоцию, чтобы узнать о ней больше!</p>
+        </header>
+
+        <main class="wheel-section">
+            <div id="wheel-wrapper" class="wheel-wrapper">
+                <div id="center-hub" class="center-hub">
+                    <span class="center-hub-icon"></span>
+                </div>
+                <svg id="emotion-wheel" class="wheel-svg" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-dot" style="background: #ef4444;"></div>
+                    <span>Сильные</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot" style="background: #eab308;"></div>
+                    <span>Базовые</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot" style="background: #f472b6;"></div>
+                    <span>Вторичные</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot" style="background: #c4b5fd;"></div>
+                    <span>Мета-эмоции</span>
+                </div>
+            </div>
+
+            <div id="return-hint" class="return-hint">✨ Вы вернулись в главное меню! Выберите другую эмоцию </div>
+        </main>
+    </div>
+
+    <div id="modal-overlay" class="modal-overlay">
+        <div class="modal-content">
+            <button id="close-btn" class="modal-close" title="Вернуться в главное меню">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <div id="modal-header" class="modal-header">
+                <div class="modal-header-pattern"></div>
+                <div class="modal-header-content">
+                    <span id="modal-emoji" class="modal-emoji">😊</span>
+                    <h2 id="modal-title" class="modal-title">Радость</h2>
+                    <span id="modal-level" class="modal-level">Базовая</span>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <div class="info-card card-desc">
+                    <h3 class="info-card-title"><span>💭</span> Что это такое?</h3>
+                    <p id="modal-desc" class="info-card-text">Описание...</p>
+                </div>
+
+                <div class="info-card card-evo">
+                    <h3 class="info-card-title"><span>🌱</span> Зачем она нужна? (Эволюция)</h3>
+                    <p id="modal-evo" class="info-card-text">Эволюция...</p>
+                </div>
+
+                <div id="modal-parent-box" class="info-card card-parent" style="display: none;">
+                    <h3 class="info-card-title"><span>🔗</span> Из чего состоит</h3>
+                    <p id="modal-parent" class="info-card-text"></p>
+                </div>
+
+                <div class="info-card card-kids">
+                    <h3 class="info-card-title"><span></span> Для детей</h3>
+                    <p id="modal-kids" class="info-card-text">Совет...</p>
+                </div>
+
+                <button id="modal-back-btn" class="modal-back-btn">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                    </svg>
+                    Вернуться в главное меню
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const sectors = [
+            {
+                name: 'Радость',
+                intense: { name: 'Экстаз', color: '#EAB308', desc: 'Невероятная, захватывающая радость, когда всё просто потрясающе!', evo: 'Самая сильная форма радости — сигнал о чём-то очень важном и полезном для жизни.', kids: 'Как на дне рождения, когда всё идеально! ' },
+                base: { name: 'Радость', color: '#FDE047', desc: 'Чувство удовлетворения, счастья, восторга. Возникает при достижении желаемого.', evo: 'Помогает запоминать полезные вещи и укрепляет связи через улыбки и смех.', kids: 'Когда улыбаешься от уха до уха! 😄' },
+                secondary: [
+                    { name: 'Любовь', color: '#FDA4AF', parents: 'Радость + Доверие', desc: 'Глубокая привязанность, принятие, забота о близком человеке.', evo: 'Основа семьи и дружбы. Помогает людям оставаться вместе.', kids: 'Когда очень любишь маму, папу и друзей. ❤️' },
+                    { name: 'Восторг', color: '#FEF08A', parents: 'Радость + Удивление', desc: 'Сильное восхищение, подъём от чего-то прекрасного.', evo: 'Побуждает исследовать новое и прекрасное в мире.', kids: '«Вау!» — когда видишь радугу или салют! 🌈' }
+                ],
+                meta: [
+                    { name: 'Спокойствие', color: '#E0F2FE', desc: 'Внутреннее равновесие, отсутствие тревоги.', evo: 'Состояние восстановления сил после активности.', kids: 'Когда всё хорошо и ничего не тревожит. 😌' },
+                    { name: 'Умиротворение', color: '#DCFCE7', desc: 'Глубокое чувство покоя и принятия.', evo: 'Помогает отдохнуть и набраться сил.', kids: 'Как перед сном, когда всё тихо. 🌙' },
+                    { name: 'Вдохновение', color: '#FEF9C3', desc: 'Подъём энергии, творческий порыв, желание созидать.', evo: 'Мотивирует создавать новое — искусство, идеи, открытия.', kids: 'Когда хочется рисовать, петь или придумывать! ' }
+                ]
+            },
+            {
+                name: 'Доверие',
+                intense: { name: 'Принятие', color: '#22C55E', desc: 'Полное, безоговорочное доверие и открытость.', evo: 'Позволяет полностью положиться на другого — важно для выживания группы.', kids: 'Когда знаешь: тебя точно не обидят. 🤗' },
+                base: { name: 'Доверие', color: '#86EFAC', desc: 'Чувство уверенности, открытости, безопасности рядом с надёжным человеком.', evo: 'Позволяет объединяться в группы для защиты и воспитания детей.', kids: 'Когда смело держишь маму за руку. ' },
+                secondary: [
+                    { name: 'Надежда', color: '#BBF7D0', parents: 'Доверие + Предвкушение', desc: 'Ожидание хорошего, вера в положительный исход.', evo: 'Помогает не сдаваться и продолжать действовать.', kids: 'Когда веришь, что всё получится! ' },
+                    { name: 'Симпатия', color: '#FCE7F3', parents: 'Доверие + Радость', desc: 'Положительное отношение к другому, расположенность.', evo: 'Помогает выбирать друзей и союзников.', kids: 'Когда человек тебе приятен. 😊' }
+                ],
+                meta: [
+                    { name: 'Солидарность', color: '#DCFCE7', desc: 'Чувство общности, принадлежности к группе.', evo: 'Объединяет людей для совместных действий.', kids: 'Когда вы с друзьями — одна команда! 👫' },
+                    { name: 'Уважение', color: '#FEF3C7', desc: 'Признание ценности другого человека.', evo: 'Помогает строить здоровые отношения в обществе.', kids: 'Когда ценишь кого-то за хорошие поступки. ' },
+                    { name: 'Благодарность', color: '#ECFCCB', desc: 'Тёплое чувство признательности к тому, кто помог.', evo: 'Укрепляет социальные связи и взаимопомощь.', kids: 'Когда говоришь «спасибо» от всего сердца. 💚' },
+                    { name: 'Эмпатия', color: '#E0F2FE', desc: 'Способность чувствовать то же, что чувствует другой.', evo: 'Помогает понимать других и помогать им.', kids: 'Когда понимаешь, что другу грустно, и хочешь помочь. ' }
+                ]
+            },
+            {
+                name: 'Страх',
+                intense: { name: 'Ужас', color: '#3B82F6', desc: 'Сильнейший страх, парализующий или заставляющий бежать.', evo: 'Реакция на смертельную опасность — беги или замри!', kids: 'Очень-очень страшно, как в страшном сне. 😱' },
+                base: { name: 'Страх', color: '#93C5FD', desc: 'Чувство тревоги, испуга. Сигнал: «Берегись!»', evo: 'Самая важная эмоция для выживания — заставляет убегать от опасности.', kids: 'Когда темнота кажется страшной, но мама рядом. 😨' },
+                secondary: [
+                    { name: 'Тревога', color: '#BFDBFE', parents: 'Страх + Предвкушение', desc: 'Беспокойство о будущем, ожидание негатива.', evo: 'Помогает готовиться к возможным проблемам заранее.', kids: 'Когда волнуешься перед контрольной. 😟' },
+                    { name: 'Ревность', color: '#FBCFE8', parents: 'Страх + Гнев + Любовь', desc: 'Страх потери близкого человека.', evo: 'Защищает важные отношения от соперников.', kids: 'Когда боишься, что друг найдёт другого лучшего друга. 😔' }
+                ],
+                meta: [
+                    { name: 'Бессилие', color: '#FEE2E2', desc: 'Чувство, что ситуация выходит из-под контроля.', evo: 'Сигнал прекратить борьбу и сохранить энергию.', kids: 'Когда ничего не можешь изменить. 😔' },
+                    { name: 'Экзист. тревога', color: '#FEF2F2', desc: 'Глубинное беспокойство о смысле жизни.', evo: 'Побуждает задуматься о своём месте в мире.', kids: 'Когда думаешь о больших и важных вопросах. 🤔' }
+                ]
+            },
+            {
+                name: 'Удивление',
+                intense: { name: 'Изумление', color: '#8B5CF6', desc: 'Сильнейшее удивление, граничащее с потрясением.', evo: 'Максимальное переключение внимания на совершенно новое.', kids: 'Когда не можешь поверить своим глазам! 🤯' },
+                base: { name: 'Удивление', color: '#C4B5FD', desc: 'Реакция на неожиданное. Мы замираем, чтобы понять, что произошло.', evo: 'Помогает быстро оценить новое событие: опасно или полезно?', kids: '«Вау!» — когда дарят неожиданный подарок. 😲' },
+                secondary: [
+                    { name: 'Разочарование', color: '#DDD6FE', parents: 'Удивление + Грусть', desc: 'Чувство обманутых ожиданий.', evo: 'Помогает корректировать ожидания в будущем.', kids: 'Когда ждал конфету, а получил лук. 😕' }
+                ],
+                meta: [
+                    { name: 'Ностальгия', color: '#DBEAFE', desc: 'Тёплая грусть по прошлому, приятные воспоминания.', evo: 'Сохраняет важный опыт и укрепляет идентичность.', kids: 'Когда вспоминаешь лето с улыбкой и грустью. 📸' },
+                    { name: 'Священный трепет', color: '#F3E8FF', desc: 'Состояние восхищения величием мира.', evo: 'Побуждает изучать мир и искать ответы.', kids: 'Когда смотришь на звёзды и думаешь: как всё устроено! ✨' }
+                ]
+            },
+            {
+                name: 'Грусть',
+                intense: { name: 'Тоска', color: '#2563EB', desc: 'Глубокая, тяжёлая грусть, долгое чувство утраты.', evo: 'Сигнал о серьёзной потере, требует времени на восстановление.', kids: 'Очень-очень грустно, когда долго нет того, кого любишь. ' },
+                base: { name: 'Грусть', color: '#60A5FA', desc: 'Чувство потери, разочарования. Хочется плакать.', evo: 'Сигнал окружающим, что нужна помощь. Даёт время переварить потерю.', kids: 'Когда теряешь любимую игрушку. 😢' },
+                secondary: [
+                    { name: 'Печаль', color: '#93C5FD', parents: 'Грусть + Страх', desc: 'Глубокая тоска с оттенком тревоги.', evo: 'Комбинация утраты и беспокойства о будущем.', kids: 'Грустно и немного страшно за завтра. 😥' }
+                ],
+                meta: [
+                    { name: 'Меланхолия', color: '#E0E7FF', desc: 'Лёгкая печаль с размышлениями и поэтическим настроением.', evo: 'Побуждает к творчеству и глубоким размышлениям.', kids: 'Грустно-грустно, но красиво, как осенний дождь. 🍂' },
+                    { name: 'Одиночество', color: '#F1F5F9', desc: 'Чувство оторванности от других, даже когда вокруг люди.', evo: 'Сигнал искать контакт с другими — люди социальные существа.', kids: 'Когда хочется, чтобы кто-то был рядом. 🥺' }
+                ]
+            },
+            {
+                name: 'Отвращение',
+                intense: { name: 'Омерзение', color: '#EA580C', desc: 'Сильнейшее неприятие, желание немедленно избавиться от источника.', evo: 'Максимальная защита от яда, болезни, опасности.', kids: 'Фу! Очень неприятно, хочется убежать! 🤮' },
+                base: { name: 'Отвращение', color: '#FB923C', desc: 'Чувство неприятия, брезгливости.', evo: 'Защищает от отравления — помогает избегать испорченной еды.', kids: 'Когда еда невкусная или пахнет плохо. 🤢' },
+                secondary: [
+                    { name: 'Презрение', color: '#FDBA74', parents: 'Гнев + Отвращение', desc: 'Чувство превосходства, пренебрежения.', evo: 'Помогает дистанцироваться от того, кто нарушает нормы группы.', kids: 'Когда считаешь чей-то поступок очень плохим. ' },
+                    { name: 'Зависть', color: '#FDE68A', parents: 'Гнев + Грусть + Отвращение', desc: 'Желание обладать тем, что есть у другого.', evo: 'Сигнал о несправедливости, мотивирует добиваться своего.', kids: 'Когда хочешь такую же игрушку, как у друга. 😣' }
+                ],
+                meta: [
+                    { name: 'Стыд', color: '#FAE8FF', desc: 'Чувство собственной неполноценности, несоответствия ожиданиям.', evo: 'Помогает соблюдать правила группы.', kids: 'Когда сделал что-то плохое и всем показал. 😳' },
+                    { name: 'Вина', color: '#FCE7F3', desc: 'Осознание ответственности за причинённый вред.', evo: 'Побуждает исправлять ошибки и восстанавливать отношения.', kids: 'Когда обидел друга и хочешь извиниться. 😔' }
+                ]
+            },
+            {
+                name: 'Гнев',
+                intense: { name: 'Ярость', color: '#DC2626', desc: 'Неконтролируемый, мощный гнев, готовность к борьбе.', evo: 'Максимальная мобилизация сил для борьбы с угрозой.', kids: 'Очень-очень зло, когда хочется кричать! 😤' },
+                base: { name: 'Гнев', color: '#F87171', desc: 'Чувство возмущения, когда что-то идёт не так.', evo: 'Даёт силы бороться за свои права и устранять препятствия.', kids: 'Когда кто-то сломал твою башню из кубиков. 😡' },
+                secondary: [
+                    { name: 'Гордость', color: '#FCA5A5', parents: 'Радость + Гнев', desc: 'Удовлетворение от своих достижений.', evo: 'Мотивирует продолжать развиваться и достигать целей.', kids: 'Когда сделал что-то сложное сам! 💪' },
+                    { name: 'Обида', color: '#FFF1F2', parents: 'Гнев + Грусть', desc: 'Чувство несправедливости, когда тебя не поняли.', evo: 'Сигнал о нарушении социальных ожиданий.', kids: 'Когда несправедливо наказали. 😤' }
+                ],
+                meta: [
+                    { name: 'Смирение', color: '#FEF3C7', desc: 'Принятие ситуации без сопротивления и борьбы.', evo: 'Помогает сохранить энергию, когда борьба бесполезна.', kids: 'Когда принимаешь то, что не можешь изменить. 🕊️' }
+                ]
+            },
+            {
+                name: 'Предвкушение',
+                intense: { name: 'Любопытство', color: '#DB2777', desc: 'Сильнейшее желание узнать, исследовать, предвосхитить.', evo: 'Мотивирует активно искать информацию и готовиться.', kids: 'Очень-очень интересно, что будет дальше! 🧐' },
+                base: { name: 'Предвкушение', color: '#F472B6', desc: 'Чувство ожидания, надежды, нетерпения перед событием.', evo: 'Помогает планировать будущее и готовиться к нему.', kids: 'Когда ждёшь Новый год или поход в зоопарк. 🤩' },
+                secondary: [],
+                meta: []
+            }
+        ];
+
+        // ===== WHEEL CONSTRUCTION =====
+        const svgContainer = document.getElementById('emotion-wheel');
+        const centerX = 300;
+        const centerY = 300;
+        const sectorCount = 8;
+        const angleStep = 360 / sectorCount;
+
+        // Увеличенные радиусы для большего пространства
+        const rings = [
+            { inner: 50, outer: 120, level: 'intense', fontSize: 13 },
+            { inner: 120, outer: 190, level: 'base', fontSize: 15 },
+            { inner: 190, outer: 250, level: 'secondary', fontSize: 11 },
+            { inner: 250, outer: 305, level: 'meta', fontSize: 9 }
+        ];
+
+        function polarToCartesian(cx, cy, r, angleDeg) {
+            const rad = (angleDeg - 90) * Math.PI / 180;
+            return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+        }
+
+        function createSlicePath(cx, cy, innerR, outerR, startAngle, endAngle) {
+            const s1 = polarToCartesian(cx, cy, outerR, endAngle);
+            const e1 = polarToCartesian(cx, cy, outerR, startAngle);
+            const s2 = polarToCartesian(cx, cy, innerR, startAngle);
+            const e2 = polarToCartesian(cx, cy, innerR, endAngle);
+            const largeArc = (endAngle - startAngle) <= 180 ? "0" : "1";
+            return [
+                "M", s1.x, s1.y,
+                "A", outerR, outerR, 0, largeArc, 0, e1.x, e1.y,
+                "L", s2.x, s2.y,
+                "A", innerR, innerR, 0, largeArc, 1, e2.x, e2.y,
+                "Z"
+            ].join(" ");
+        }
+
+        function isLightColor(hex) {
+            const c = hex.substring(1);
+            const rgb = parseInt(c, 16);
+            const r = (rgb >> 16) & 0xff;
+            const g = (rgb >> 8) & 0xff;
+            const b = (rgb >> 0) & 0xff;
+            const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+            return luma > 180;
+        }
+
+        function createTextElement(text, x, y, fontSize, color) {
+            const el = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            el.setAttribute("x", x);
+            el.setAttribute("y", y);
+            el.setAttribute("text-anchor", "middle");
+            el.setAttribute("dominant-baseline", "middle");
+            el.setAttribute("fill", color);
+            el.setAttribute("font-size", fontSize);
+            el.setAttribute("font-weight", "800");
+            el.setAttribute("font-family", "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif");
+            el.setAttribute("class", "emotion-label");
+            el.setAttribute("pointer-events", "none");
+            
+            const words = text.split(' ');
+            if (words.length > 1 && text.length > 10) {
+                const mid = Math.ceil(words.length / 2);
+                const line1 = words.slice(0, mid).join(' ');
+                const line2 = words.slice(mid).join(' ');
+                el.innerHTML = `<tspan x="${x}" dy="-${fontSize*0.55}">${line1}</tspan><tspan x="${x}" dy="${fontSize}">${line2}</tspan>`;
+            } else {
+                el.textContent = text;
+            }
+            return el;
+        }
+
+        sectors.forEach((sector, sIdx) => {
+            const startAngle = sIdx * angleStep;
+            const endAngle = (sIdx + 1) * angleStep;
+            const midAngle = startAngle + angleStep / 2;
+
+            // Ring 1: Intense
+            const intenseData = sector.intense;
+            const r1 = rings[0];
+            const path1 = createSlicePath(centerX, centerY, r1.inner, r1.outer, startAngle, endAngle);
+            const g1 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g1.setAttribute("class", "emotion-slice");
+            g1.onclick = () => openModal(intenseData, 'Сильная эмоция', g1);
+            const p1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            p1.setAttribute("d", path1);
+            p1.setAttribute("fill", intenseData.color);
+            p1.setAttribute("stroke", "#ffffff");
+            p1.setAttribute("stroke-width", "2");
+            g1.appendChild(p1);
+            const midR1 = (r1.inner + r1.outer) / 2;
+            const pos1 = polarToCartesian(centerX, centerY, midR1, midAngle);
+            const text1 = createTextElement(intenseData.name, pos1.x, pos1.y, r1.fontSize, '#ffffff');
+            g1.appendChild(text1);
+            svgContainer.appendChild(g1);
+
+            // Ring 2: Base
+            const baseData = sector.base;
+            const r2 = rings[1];
+            const path2 = createSlicePath(centerX, centerY, r2.inner, r2.outer, startAngle, endAngle);
+            const g2 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g2.setAttribute("class", "emotion-slice");
+            g2.onclick = () => openModal(baseData, 'Базовая эмоция', g2);
+            const p2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            p2.setAttribute("d", path2);
+            p2.setAttribute("fill", baseData.color);
+            p2.setAttribute("stroke", "#ffffff");
+            p2.setAttribute("stroke-width", "2");
+            g2.appendChild(p2);
+            const midR2 = (r2.inner + r2.outer) / 2;
+            const pos2 = polarToCartesian(centerX, centerY, midR2, midAngle);
+            const text2 = createTextElement(baseData.name, pos2.x, pos2.y, r2.fontSize, '#1e293b');
+            g2.appendChild(text2);
+            svgContainer.appendChild(g2);
+
+            // Ring 3: Secondary
+            const r3 = rings[2];
+            const secondaryList = sector.secondary.length > 0 ? sector.secondary : [{ name: '·', color: '#e2e8f0', desc: '', evo: '', kids: '' }];
+            const subAngle3 = angleStep / secondaryList.length;
+            
+            secondaryList.forEach((sec, secIdx) => {
+                const sa3 = startAngle + secIdx * subAngle3;
+                const ea3 = sa3 + subAngle3;
+                const ma3 = sa3 + subAngle3 / 2;
+                const path3 = createSlicePath(centerX, centerY, r3.inner, r3.outer, sa3, ea3);
+                const g3 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                g3.setAttribute("class", "emotion-slice");
+                if (sec.name !== '·') {
+                    g3.onclick = () => openModal(sec, 'Вторичная эмоция', g3);
+                } else {
+                    g3.style.cursor = 'default';
+                }
+                const p3 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                p3.setAttribute("d", path3);
+                p3.setAttribute("fill", sec.color);
+                p3.setAttribute("stroke", "#ffffff");
+                p3.setAttribute("stroke-width", "2");
+                g3.appendChild(p3);
+                const midR3 = (r3.inner + r3.outer) / 2;
+                const pos3 = polarToCartesian(centerX, centerY, midR3, ma3);
+                const textColor3 = isLightColor(sec.color) ? '#475569' : '#ffffff';
+                const text3 = createTextElement(sec.name, pos3.x, pos3.y, r3.fontSize, textColor3);
+                g3.appendChild(text3);
+                svgContainer.appendChild(g3);
+            });
+
+            // Ring 4: Meta
+            const r4 = rings[3];
+            const metaList = sector.meta.length > 0 ? sector.meta : [{ name: '·', color: '#f1f5f9', desc: '', evo: '', kids: '' }];
+            const subAngle4 = angleStep / metaList.length;
+            
+            metaList.forEach((met) => {
+                const sa4 = startAngle + metaList.indexOf(met) * subAngle4;
+                const ea4 = sa4 + subAngle4;
+                const ma4 = sa4 + subAngle4 / 2;
+                const path4 = createSlicePath(centerX, centerY, r4.inner, r4.outer, sa4, ea4);
+                const g4 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                g4.setAttribute("class", "emotion-slice");
+                if (met.name !== '·') {
+                    g4.onclick = () => openModal(met, 'Мета-эмоция', g4);
+                } else {
+                    g4.style.cursor = 'default';
+                }
+                const p4 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                p4.setAttribute("d", path4);
+                p4.setAttribute("fill", met.color);
+                p4.setAttribute("stroke", "#ffffff");
+                p4.setAttribute("stroke-width", "2");
+                g4.appendChild(p4);
+                const midR4 = (r4.inner + r4.outer) / 2;
+                const pos4 = polarToCartesian(centerX, centerY, midR4, ma4);
+                const textColor4 = isLightColor(met.color) ? '#64748b' : '#ffffff';
+                const text4 = createTextElement(met.name, pos4.x, pos4.y, r4.fontSize, textColor4);
+                g4.appendChild(text4);
+                svgContainer.appendChild(g4);
+            });
+        });
+
+        // ===== MODAL LOGIC =====
+        const modalOverlay = document.getElementById('modal-overlay');
+        const wheelWrapper = document.getElementById('wheel-wrapper');
+        const centerHub = document.getElementById('center-hub');
+        const returnHint = document.getElementById('return-hint');
+        const closeBtn = document.getElementById('close-btn');
+        const modalBackBtn = document.getElementById('modal-back-btn');
+        
+        const mHeader = document.getElementById('modal-header');
+        const mEmoji = document.getElementById('modal-emoji');
+        const mTitle = document.getElementById('modal-title');
+        const mLevel = document.getElementById('modal-level');
+        const mDesc = document.getElementById('modal-desc');
+        const mEvo = document.getElementById('modal-evo');
+        const mKids = document.getElementById('modal-kids');
+        const mParentBox = document.getElementById('modal-parent-box');
+        const mParent = document.getElementById('modal-parent');
+
+        let activeSlice = null;
+        let isClosing = false;
+
+        const emojiMap = {
+            'Радость': '😊', 'Экстаз': '', 'Любовь': '❤️', 'Восторг': '🌟',
+            'Спокойствие': '😌', 'Умиротворение': '🌙', 'Вдохновение': '🎨',
+            'Доверие': '🤝', 'Принятие': '🤗', 'Надежда': '🌟', 'Симпатия': '😊',
+            'Солидарность': '👫', 'Уважение': '', 'Благодарность': '💚', 'Эмпатия': '💙',
+            'Страх': '😨', 'Ужас': '', 'Тревога': '😟', 'Ревность': '😔',
+            'Бессилие': '😞', 'Экзист. тревога': '🤔',
+            'Удивление': '😲', 'Изумление': '🤯', 'Разочарование': '😕',
+            'Ностальгия': '📸', 'Священный трепет': '✨',
+            'Грусть': '😢', 'Тоска': '😢', 'Печаль': '😥',
+            'Меланхолия': '', 'Одиночество': '🥺',
+            'Отвращение': '🤢', 'Омерзение': '🤮', 'Презрение': '', 'Зависть': '😣',
+            'Стыд': '😳', 'Вина': '😔',
+            'Гнев': '😡', 'Ярость': '', 'Гордость': '', 'Обида': '😤',
+            'Предвкушение': '🤩', 'Любопытство': '🧐', 'Смирение': '🕊️'
+        };
+
+        function openModal(data, level, sliceElement) {
+            if (isClosing) return;
+            if (activeSlice) activeSlice.classList.remove('active');
+            if (sliceElement) {
+                sliceElement.classList.add('active');
+                activeSlice = sliceElement;
+            }
+
+            const textColor = isLightColor(data.color) ? '#1e293b' : '#ffffff';
+            mHeader.style.backgroundColor = data.color;
+            mHeader.style.color = textColor;
+            
+            mEmoji.textContent = emojiMap[data.name] || '🙂';
+            mTitle.textContent = data.name;
+            mLevel.textContent = level;
+            mDesc.textContent = data.desc;
+            mEvo.textContent = data.evo;
+            mKids.textContent = data.kids;
+
+            if (data.parents) {
+                mParentBox.style.display = 'block';
+                mParent.textContent = data.parents;
+            } else {
+                mParentBox.style.display = 'none';
+            }
+
+            returnHint.classList.remove('visible');
+
+            modalOverlay.classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            if (isClosing) return;
+            isClosing = true;
+
+            modalOverlay.classList.remove('open');
+            document.body.style.overflow = '';
+
+            setTimeout(() => {
+                if (activeSlice) {
+                    activeSlice.classList.remove('active');
+                    activeSlice = null;
+                }
+
+                wheelWrapper.classList.remove('wheel-bounce');
+                void wheelWrapper.offsetWidth;
+                wheelWrapper.classList.add('wheel-bounce');
+
+                centerHub.classList.remove('hub-pulse');
+                void centerHub.offsetWidth;
+                centerHub.classList.add('hub-pulse');
+
+                returnHint.classList.add('visible');
+                setTimeout(() => {
+                    returnHint.classList.remove('visible');
+                }, 2500);
+
+                isClosing = false;
+            }, 300);
+        }
+
+        closeBtn.addEventListener('click', closeModal);
+        modalBackBtn.addEventListener('click', closeModal);
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modalOverlay.classList.contains('open')) {
+                closeModal();
+            }
+        });
+
+        // ===== WATERMARK =====
+        const watermarkBg = document.getElementById('watermark-bg');
+        const adText = "МЯГКАЯ МАТЕМАТИКА • ОГЭ/ЕГЭ/ОЛИМПИАДЫ 1-4 КЛАСС • ПОДГОТОВКА К ШКОЛЕ ";
+        const repeatedText = Array(40).fill(adText).join("   ");
+        
+        for(let i = 0; i < 15; i++) {
+            const div = document.createElement('div');
+            div.className = 'watermark-text';
+            div.textContent = repeatedText;
+            div.style.marginTop = `${Math.random() * 50}px`;
+            watermarkBg.appendChild(div);
+        }
+
+        // ===== CTA FOOTER =====
+        const ctaFooter = document.createElement('div');
+        ctaFooter.className = 'cta-footer';
+        ctaFooter.innerHTML = `
+            <div class="cta-text">
+                <span class="cta-badge"></span>
+                <span>Готовимся к ОГЭ/ЕГЭ и Олимпиадам (1-4 класс) в "Мягкой математике"!</span>
+            </div>
+            <div class="cta-buttons">
+                <a href="https://vk.com/smartskillsmaria" target="_blank" rel="noopener" class="cta-btn cta-btn-subscribe">
+                    <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 13.591c.427.424.876.826 1.27 1.27.394.444.766.91.97 1.476.204.566.13 1.21-.22 1.68-.35.47-.93.73-1.52.75-.59.02-1.17-.19-1.68-.51-.51-.32-.95-.74-1.45-1.08-.5-.34-1.08-.58-1.68-.58-.6 0-1.18.24-1.68.58-.5.34-.94.76-1.45 1.08-.51.32-1.09.53-1.68.51-.59-.02-1.17-.28-1.52-.75-.35-.47-.42-1.11-.22-1.68.204-.566.576-1.032.97-1.476.394-.444.843-.846 1.27-1.27.427-.424.826-.876 1.08-1.38.254-.504.34-1.08.22-1.62-.12-.54-.47-1.01-.93-1.32-.46-.31-1.01-.44-1.56-.38-.55.06-1.08.29-1.52.63-.44.34-.81.78-1.08 1.28-.27.5-.42 1.06-.42 1.62 0 .56.15 1.12.42 1.62.27.5.64.94 1.08 1.28.44.34.97.57 1.52.63.55.06 1.1-.07 1.56-.38.46-.31.81-.78.93-1.32.12-.54.03-1.116-.22-1.62-.254-.504-.653-.956-1.08-1.38z"/></svg>
+                    Подписаться
+                </a>
+                <a href="https://vk.com/im/convo/-229273902?entrypoint=community_page&tab=all" target="_blank" rel="noopener" class="cta-btn cta-btn-message">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                    Написать Марии
+                </a>
+            </div>
+        `;
+        document.body.appendChild(ctaFooter);
+    </script>
+</body>
+</html>
